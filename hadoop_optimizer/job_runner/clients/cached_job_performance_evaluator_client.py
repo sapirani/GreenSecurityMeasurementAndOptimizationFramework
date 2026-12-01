@@ -244,6 +244,7 @@ class CachedHadoopJobPerformanceEvaluatorClient:
             space_ranges: Dict[str, Range],
             cached_results_utilization_policy: Optional[CachedResultsUtilizationPolicy],
             suppress_real_execution: bool = False,
+            enforce_exact_similarity: bool = False,
     ) -> JobExecutionPerformance:
         """
         If there are enough results of similar samples from Elasticsearch - use them as cache to simulate the result
@@ -267,7 +268,8 @@ class CachedHadoopJobPerformanceEvaluatorClient:
             job_descriptor,
             execution_configuration,
             space_ranges,
-            cached_results_utilization_policy.max_param_diff_percent
+            cached_results_utilization_policy.max_param_diff_percent,
+            enforce_exact_similarity=enforce_exact_similarity
         )
 
         similar_execution_results = {
@@ -330,9 +332,11 @@ class CachedHadoopJobPerformanceEvaluatorClient:
     def _calc_similarity_interval(
             desired_val: float,
             param_range: Range,
-            max_param_diff_percent: float
+            max_param_diff_percent: float,
+            enforce_exact_similarity: bool = False,
     ):
-        max_deviation = (max_param_diff_percent / 100) * (param_range.high - param_range.low)
+        max_deviation = 0 if enforce_exact_similarity \
+            else (max_param_diff_percent / 100) * (param_range.high - param_range.low)
         return Range(
             low=desired_val - max_deviation,
             high=desired_val + max_deviation,
@@ -342,12 +346,14 @@ class CachedHadoopJobPerformanceEvaluatorClient:
     def params_similarity_ranges(
             execution_configuration: HadoopJobExecutionConfig,
             space_ranges: Dict[str, Range],
-            max_param_diff_percent: float  # TODO: consider an extension where each param defines its own max diff
+            max_param_diff_percent: float,  # TODO: consider an extension where each param defines its own max diff
+            enforce_exact_similarity: bool = False,
     ) -> Dict[str, Range]:
         """
         Returs, for each config parameter, the range of values that are considered "similar" enough to
         the provided execution configuration.
         Note: booleans and are excluded as values must be the identical to be considered as "similar"
+        :param enforce_exact_similarity:
         :param execution_configuration: the configuration that we want to understand what are the "similarity ranges" for each of its parameters
         :param space_ranges: the lower value and higher value of each parameter range
         :param max_param_diff_percent: the relative percentage (compared to the scale of each parameter's range), where
@@ -363,7 +369,8 @@ class CachedHadoopJobPerformanceEvaluatorClient:
                 similarity_ranges[field_name] = CachedHadoopJobPerformanceEvaluatorClient._calc_similarity_interval(
                     getattr(execution_configuration, field_name),
                     space_ranges[field_name],
-                    max_param_diff_percent
+                    max_param_diff_percent,
+                    enforce_exact_similarity=enforce_exact_similarity,
                 )
 
         return similarity_ranges
@@ -470,7 +477,8 @@ class CachedHadoopJobPerformanceEvaluatorClient:
             job_descriptor: JobDescriptor,
             execution_configuration: HadoopJobExecutionConfig,
             space_ranges: Dict[str, Range],
-            max_param_diff_percent: float
+            max_param_diff_percent: float,
+            enforce_exact_similarity: bool = False
     ) -> Dict[DocumentID, TrainingStepResults]:
         """
         This function finds similar results from the training results index in Elasticsearch.
@@ -481,7 +489,8 @@ class CachedHadoopJobPerformanceEvaluatorClient:
         params_similarity_ranges = self.params_similarity_ranges(
             execution_configuration,
             space_ranges,
-            max_param_diff_percent
+            max_param_diff_percent,
+            enforce_exact_similarity
         )
 
         hits = self._find_matching_events(

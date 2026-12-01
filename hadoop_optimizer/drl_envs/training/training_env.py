@@ -145,6 +145,7 @@ class OptimizerTrainingEnv(AbstractOptimizerEnvInterface):
             # TODO: Consider making the following policy adaptive as the training progress
             cached_results_utilization_policy=self.cached_results_utilization_policy,
             suppress_real_execution=suppress_real_execution,
+            enforce_exact_similarity=is_baseline,
         )
 
     def _init_episodic_job(self, options: dict[str, Any] | None) -> Tuple[JobProperties, Dict[str, Any]]:
