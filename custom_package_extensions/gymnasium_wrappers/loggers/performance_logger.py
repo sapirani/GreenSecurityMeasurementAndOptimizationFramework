@@ -20,19 +20,14 @@ class PerformanceLoggerWrapper(gym.Wrapper):
         """
         Log real baseline executions all the time,
         and log simulated result once per training session
-        :return:
         """
         job_properties, info = self.env.reset(seed=seed, options=options)
-        job_properties = cast(JobProperties, job_properties)
         performance_results = cast(TrainingStepResults, info[PERFORMANCE_RESULTS_KEY])
 
         if not performance_results.job_performance.simulated or performance_results.job_descriptor not in self.seen_job_descriptors:
             self.logger.info(
                 "Summarized Training Step Results",
-                extra={
-                    **performance_results.model_dump(),
-                    "job_properties": job_properties.model_dump(),
-                }
+                extra=performance_results.model_dump(),
             )
             self.seen_job_descriptors.add(performance_results.job_descriptor)
 
