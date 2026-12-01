@@ -33,19 +33,42 @@ def is_enum_argument(arg_type: Any) -> bool:
 
 
 def get_drl_model(
-        resume_from_path: Optional[Path],
-        env: gym.Env,
-        default_drl_model: BaseAlgorithm
+    resume_from_path: Optional[Path],
+    env: gym.Env,
+    default_drl_model: BaseAlgorithm,
+    weights_only: bool = False,
 ) -> BaseAlgorithm:
-    if resume_from_path is not None:
-        if resume_from_path.exists():
-            print(f"Loading already trained model from {resume_from_path}")
-            return get_algorithm_class(resume_from_path).load(resume_from_path, env=env)
-        else:
-            raise ValueError(f"Resume path does not exist: {resume_from_path}")
 
-    print("Loading default model")
-    return default_drl_model
+    if resume_from_path is None:
+        print("Loading default model")
+        return default_drl_model
+
+    if not resume_from_path.exists():
+        raise ValueError(f"Resume path does not exist: {resume_from_path}")
+
+    if weights_only:
+        print(f"Loading pretrained weights from {resume_from_path}")
+
+        # TODO: implement for models other than the default
+        pretrained_model = get_algorithm_class(resume_from_path).load(
+            resume_from_path,
+            device=default_drl_model.device,
+        )
+
+        default_drl_model.policy.load_state_dict(
+            pretrained_model.policy.state_dict()
+        )
+
+        del pretrained_model
+
+        return default_drl_model
+
+    print(f"Resuming full model from {resume_from_path}")
+
+    return get_algorithm_class(resume_from_path).load(
+        resume_from_path,
+        env=env,
+    )
 
 
 def get_algorithm_class(resume_from_path: Path) -> Type[BaseAlgorithm]:
